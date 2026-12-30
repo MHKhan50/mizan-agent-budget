@@ -10,6 +10,17 @@
 2. **Many agents, one budget.** A planner, researchers, a writer and a checker share one token (or GPU, or API-call)
    budget. MİZAN decides who gets how much, under a rule you choose, and the study below shows what each rule costs.
 
+## Easy start (no terminal needed)
+
+1. Download this repository (green **Code** button → **Download ZIP**) and unzip it, or clone it.
+2. On a Mac, double-click **`start.command`** (the first time, right-click → Open, because it was downloaded).
+   On Windows or Linux, run `python -m mizan.ui` after `pip install -e .`.
+3. A page opens in your browser. Pick the task, choose your files, press **Run**. The result and every file it
+   writes appear on the page, with download links.
+
+The page runs only on your computer and needs the private link printed in the window; nothing is uploaded anywhere.
+It is built from the command line, so it always offers exactly what the tool can do.
+
 ## Budget for one agent
 
 ```python
