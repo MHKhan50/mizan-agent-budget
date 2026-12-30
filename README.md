@@ -1,0 +1,105 @@
+# MİZAN: token budgets for agents, and fair shares of one budget between many agents
+
+[![tests](https://github.com/MHKhan50/mizan-agent-budget/actions/workflows/tests.yml/badge.svg)](https://github.com/MHKhan50/mizan-agent-budget/actions/workflows/tests.yml)
+
+*Mizan* is the balance scale (*meezan* in Urdu). MİZAN does two jobs for agent systems:
+
+1. **One agent, one budget.** Every model call is checked before it is sent. As the budget runs down, the agent
+   steps from full answers to concise ones, then to a summary, then stops and asks a person, instead of failing at
+   the limit. A call that would overrun the hard limit is refused before it is made.
+2. **Many agents, one budget.** A planner, researchers, a writer and a checker share one token (or GPU, or API-call)
+   budget. MİZAN decides who gets how much, under a rule you choose, and the study below shows what each rule costs.
+
+## Budget for one agent
+
+```python
+from mizan import Budget, Price
+from mizan.adapter import BudgetedChat
+
+budget = Budget(limit=50_000, max_output=900, price=Price(input_per_m=0.0, output_per_m=0.0))  # local model: £0
+chat = BudgetedChat(ollama_client, budget, agent="writer")     # any client with chat(system, user, max_tokens=...)
+reply = chat.chat("You are a careful writer.", "Draft the summary.")
+print(budget.mode, budget.left, budget.ledger[-1])
+```
+
+| Share of budget left | Mode | Output cap | Instruction added to the system prompt |
+|---|---|---|---|
+| 40% or more | full | `max_output` | none |
+| 15% to 40% | concise | a third of it | "Answer briefly: the essentials only, no examples." |
+| 3% to 15% | summary | at most 200 | "Give only a one-paragraph summary of what is known so far, then stop." |
+| under 3% | stop | 0 | the run ends and asks a person |
+
+Token counts come from the client when it reports them (Ollama's `prompt_eval_count` and `eval_count`); otherwise
+they are estimated (about four characters per token, two for Urdu or Arabic script). Every call goes into a ledger
+with its cost in pounds.
+
+## One budget for many agents
+
+```bash
+mizan allocate requests.json --capacity 50000 --rule maxmin
+```
+
+| Rule | What it does |
+|---|---|
+| `equal` | capacity / n each, capped at each request; what a small request leaves is not passed on |
+| `proportional` | in proportion to what was asked for |
+| `maxmin` | max-min fair ("water-filling"): small requests are met in full, the rest split evenly |
+| `shortest` | smallest requests first, each in full |
+| `value` | highest value per token first, each in full, after guaranteed minimums |
+| `auction` | uniform-price auction: allocates like `value` when bids are honest; each winner pays the best losing bid per token |
+
+Every rule is tested for three properties on random cases: nobody gets more than it asked for, the total never
+exceeds the capacity, and if everything fits everyone gets everything.
+
+## Study: which rule should share the budget?
+
+`mizan study` simulates 2,000 random rounds of 8 agents for each capacity level (log-normal token needs, median about
+1,100; task values that grow with length) and scores every rule. Two utility models: **all-or-nothing** (a cut-off
+answer is worth nothing) and **graded** (nothing below half the need, then rising linearly to full value). Bands are
+95% bootstrap intervals over rounds.
+
+![Five allocation rules against scarcity](figures/allocation_rules.png)
+
+At 70% of total demand:
+
+| Rule | Value finished (all-or-nothing) | Value earned (graded) | Tasks finished | Budget on unfinished tasks | Fairness (Jain) | Agents given nothing |
+|---|---|---|---|---|---|---|
+| Equal split | 0.28 | 0.42 | 0.44 | 0.56 | 0.89 | 0.00 |
+| Proportional to need | 0.00 | 0.40 | 0.00 | 1.00 | 1.00 | 0.00 |
+| Max-min fair | 0.39 | 0.55 | 0.56 | 0.59 | 0.94 | 0.00 |
+| Shortest first | 0.67 | 0.67 | 0.81 | 0.00 | 0.81 | 0.19 |
+| Value per token first | 0.82 | 0.82 | 0.76 | 0.00 | 0.76 | 0.24 |
+
+**What the numbers say**
+
+- **Rules that look fair waste most of the budget when a cut-off answer is useless.** Proportional shares give every
+  agent the same fraction of its need, so with any shortage no task finishes; this follows from the rule, not from
+  the simulation. Max-min fairness finishes the small tasks but spreads the rest so thinly that 59% of the budget
+  goes to tasks that cannot finish.
+- **Giving whole shares by value per token finishes the most value: 0.82 against 0.39 for max-min.** The price is
+  that about a quarter of the agents get nothing in a round, and value is only as honest as the agents that report
+  it; the auction's pricing is there so that over-reporting costs the agent.
+- **When a shorter answer still helps (graded utility), the gap narrows but the order stays:** value first 0.82,
+  shortest first 0.67, max-min 0.55.
+- **Shortest first finishes the most tasks (81%)** and is the rule to use when every task counts the same.
+
+Practical reading: give an agent its full share or none, and set a guaranteed minimum for agents that must always
+run (a checker, a safety filter), rather than splitting the budget evenly.
+
+Limits: a simulation with one need distribution and one value model; real agents can also shorten a task to fit,
+which this study does not model. Related: `relief-logistics-simulator` uses water-filling for aid supplies; MİZAN
+applies the same family of rules to agent compute.
+
+## Development
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+ruff check src tests && pytest -q
+mizan study --out results        # about 4 seconds; writes results/study.csv and allocation_rules.png
+```
+
+## Authors
+
+**Muzammal Hussain** — Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom
+(ORCID: 0009-0001-2570-5686).
