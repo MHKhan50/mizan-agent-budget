@@ -86,8 +86,16 @@ At 70% of total demand:
 Practical reading: give an agent its full share or none, and set a guaranteed minimum for agents that must always
 run (a checker, a safety filter), rather than splitting the budget evenly.
 
-Limits: a simulation with one need distribution and one value model; real agents can also shorten a task to fit,
-which this study does not model. Related: `relief-logistics-simulator` uses water-filling for aid supplies; MİZAN
+## Limits
+
+- The study is a simulation with one need distribution and one value model; real agents can also shorten a task to
+  fit, which it does not model.
+- The single-agent modes (full, concise, summary, stop) save budget by design; how much answer quality they cost
+  has not been measured on a real model yet.
+- Token counts are estimated when the client does not report them (about four characters per token), so a budget
+  can be off by roughly 10-20% for such clients.
+
+Related: `relief-logistics-simulator` uses water-filling for aid supplies; MİZAN
 applies the same family of rules to agent compute.
 
 ## Development
