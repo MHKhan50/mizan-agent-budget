@@ -10,6 +10,36 @@
 2. **Many agents, one budget.** A planner, researchers, a writer and a checker share one token (or GPU, or API-call)
    budget. MİZAN decides who gets how much, under a rule you choose, and the study below shows what each rule costs.
 
+## Running it in front of real agents
+
+```bash
+mizan proxy examples/mizan.json            # OpenAI-compatible endpoint at http://127.0.0.1:8792/v1
+mizan budget masmatix 20                   # £20 a month; alerts at 50%, 80% and 100%
+mizan spend --by agent                     # spend, success rate, cost per success, cache hits
+mizan bill masmatix 2027-01 --markup 0.2   # a month's bill, with an optional service charge
+mizan dashboard                            # out/dashboard.html: teams against budgets, daily spend, agents
+mizan route "Refactor this function ..." --config examples/mizan.json
+mizan compress chat.json --tokens 2000
+```
+
+Any tool that talks to the OpenAI API can point at the proxy: set the base URL to `http://127.0.0.1:8792/v1`, the
+API key to the token the proxy prints (or `MIZAN_TOKEN`), and send the team in an `X-Team` header. Each request
+then goes through the same path:
+
+| Step | What happens |
+|---|---|
+| Team budget | refused with HTTP 429 when the team's monthly budget is used up |
+| Cache | an identical earlier request (same model, prompt and output cap) is answered from the cache at no cost |
+| Routing | the request is scored easy, medium or hard (length, code, maths, words that ask for reasoning); the cheapest model trusted with that level is tried first, and a weaker model is never a fallback for a hard request |
+| Limits | per run, as well as tokens: money (£), seconds and number of calls (`Limits` in Python) |
+| Checks | with a check function, an answer that fails it is recorded as a failure and the next model is tried |
+| Ledger | every call by team, agent and model with tokens, cost and success, for bills and cost per success |
+
+In Python, `Pool` shares one budget between agents by priority and takes back what each did not use, and
+`compress` shortens a chat history to a token target. Adapters cover OpenAI-compatible servers (OpenAI, Groq,
+Together, Mistral, vLLM, llama.cpp, LM Studio), `/v1/messages` providers and Ollama; keys come from environment
+variables. Prices in `mizan.json` are yours to set from each provider's price page; local models cost nothing.
+
 ## Easy start (no terminal needed)
 
 1. Download this repository (green **Code** button → **Download ZIP**) and unzip it, or clone it.

@@ -1,0 +1,11 @@
+{
+  "_note": "Prices are £ per million tokens: copy them from your provider's price page. Local models cost 0.",
+  "routes": [
+    {"model": "llama3.2:3b", "provider": "ollama", "tier": 0, "in": 0, "out": 0},
+    {"model": "qwen2.5:14b", "provider": "ollama", "tier": 1, "in": 0, "out": 0},
+    {"model": "gpt-4o-mini", "provider": "openai", "tier": 1, "in": 0.12, "out": 0.48},
+    {"model": "large-model", "provider": "openai", "tier": 2, "in": 2.0, "out": 8.0,
+     "base_url": "https://api.openai.com/v1", "key_env": "OPENAI_API_KEY"}
+  ],
+  "teams": {"masmatix": 20, "m2m": 10}
+}
