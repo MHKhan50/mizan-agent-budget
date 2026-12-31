@@ -45,7 +45,8 @@ def main(argv=None) -> int:
 
 
 
-MORE = {"proxy", "budget", "spend", "bill", "dashboard", "route", "compress"}
+MORE = {"proxy", "budget", "spend", "bill", "dashboard", "route", "compress", "forecast", "waste", "settings",
+        "savings"}
 
 
 def _more_parsers(sub) -> None:
@@ -74,9 +75,59 @@ def _more_parsers(sub) -> None:
     x = sub.add_parser("route", help="how hard a prompt looks, and which models in the config would be tried")
     x.add_argument("prompt")
     x.add_argument("--config", type=Path)
+    x = sub.add_parser("forecast", help="where each team's spend will land at month end, and when the budget runs out")
+    x.add_argument("--team", help="one team (default: every team with a budget)")
+    x.add_argument("--db", type=Path, default=Path("mizan.db"))
+    x = sub.add_parser("waste", help="parts of a prompt that cost tokens without helping")
+    x.add_argument("prompt", type=Path, help="a text file, e.g. the system prompt")
+    x.add_argument("--calls", type=int, default=0, help="calls a month that send this prompt")
+    x.add_argument("--price-in", type=float, default=0.0, help="£ per million input tokens")
+    x = sub.add_parser("settings", help="a page on this computer to set the teams' budgets and alerts")
+    x.add_argument("--port", type=int, default=8793)
+    x.add_argument("--db", type=Path, default=Path("mizan.db"))
+    x = sub.add_parser("savings", help="benchmark: what routing, caching and prompt trimming save")
+    x.add_argument("--requests", type=int, default=2000)
+    x.add_argument("--out", type=Path, default=Path("results"))
+    x.add_argument("--figure", type=Path, default=Path("figures/savings.png"))
     x = sub.add_parser("compress", help="shorten a chat history (JSON list of messages) to a token target")
     x.add_argument("chat", type=Path)
     x.add_argument("--tokens", type=int, default=2000)
+
+
+def _plan(a) -> int:
+    from . import plan
+    from .budget import Price
+
+    if a.cmd == "waste":
+        r = plan.waste(a.prompt.read_text(encoding="utf-8"), a.calls, Price(a.price_in, 0))
+        print(f"{r['tokens']} tokens, about {r['wasted_tokens']} ({r['wasted_pct']}%) wasted")
+        for f in r["findings"]:
+            print(f"  {f['tokens']:>6}  {f['kind']}: {f['text']!r}  -> {f['fix']}")
+        if "wasted_per_month_gbp" in r:
+            print(f"costs about £{r['wasted_per_month_gbp']:,.2f} a month at {a.calls:,} calls")
+        return 0
+    from .more import Ledger
+
+    led = Ledger(a.db)
+    if a.cmd == "settings":
+        from http.server import ThreadingHTTPServer
+
+        tok = plan.new_token()
+        srv = ThreadingHTTPServer(("127.0.0.1", a.port), plan.settings_handler(led, tok))
+        print(f"open http://127.0.0.1:{a.port}/?t={tok}  (Ctrl+C to stop)")
+        import contextlib
+
+        with contextlib.suppress(KeyboardInterrupt):
+            srv.serve_forever()
+        return 0
+    teams = [a.team] if a.team else [r[0] for r in led.db.execute("select team from budgets order by team")]
+    for t in teams:
+        f = plan.forecast(led, t)
+        bud = f"of £{f['budget']:,.2f} ({f['projected_pct']}%)" if f["budget"] else "(no budget)"
+        out = f"; runs out {f['runs_out']}" if f["runs_out"] else ""
+        print(f"{t:<16} spent £{f['spent']:,.2f}, month end about £{f['projected']:,.2f} {bud}, "
+              f"range £{f['low']:,.2f}-£{f['high']:,.2f}{out}")
+    return 0
 
 
 def _more(a) -> int:
@@ -89,6 +140,17 @@ def _more(a) -> int:
                   for r in cfg["routes"]]
             print("try in order:", ", ".join(r.model for r in more.route(a.prompt, rs)))
         return 0
+    if a.cmd == "savings":
+        from . import savings
+
+        summ = savings.save(savings.benchmark(a.requests), a.out)
+        savings.figure(summ, a.figure)
+        for s in summ:
+            print(f"repeat {s['repeat']:.0%}  {s['policy']:<10} £{s['cost_per_1000']:.4f} per 1,000  "
+                  f"saves {s['saving_pct']}% (sd {s['saving_sd']})")
+        return 0
+    if a.cmd in ("forecast", "waste", "settings"):
+        return _plan(a)
     if a.cmd == "compress":
         msgs = json.loads(a.chat.read_text())
         out = more.compress(msgs, a.tokens)

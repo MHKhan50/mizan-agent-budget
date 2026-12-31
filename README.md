@@ -148,6 +148,41 @@ ruff check src tests && pytest -q
 mizan study --out results        # about 4 seconds; writes results/study.csv and allocation_rules.png
 ```
 
+## Forecasts, wasteful prompts, framework adapters and budget settings
+
+```bash
+mizan forecast                         # each team's month-end spend, range, and the day the budget runs out
+mizan waste system_prompt.txt --calls 50000 --price-in 2.5
+mizan settings                         # a page on this computer to set budgets and alert levels
+mizan savings                          # the savings benchmark below
+```
+
+- **Month-end forecast.** The daily pace is the average of the month so far and the last 7 days; the low and high
+  ends of the range use each of the two on its own.
+- **Wasteful prompt parts.** Repeated paragraphs and lines, pasted encoded data, long JSON examples, boilerplate and
+  runs of whitespace, each with the tokens it costs; with `--calls` and `--price-in`, the cost a month.
+- **LangChain and LlamaIndex.** `callbacks=[LangChainCallback(ledger, "sales", "lead-agent", price)]` records every
+  call's real token counts; `record_llamaindex(ledger, team, agent, price, response)` does the same for a LlamaIndex
+  response. Neither framework is imported by MİZAN.
+- **Settings page.** Opens on 127.0.0.1 only, behind a one-time link, and checks every value before saving.
+
+### Savings benchmark
+
+![Cost per 1,000 requests under four policies](figures/savings.png)
+
+A synthetic workload of 2,000 requests (55% easy, 30% medium, 15% hard, labelled by MİZAN's own difficulty check;
+0–40% exact repeats; 5 seeds) is sent through the real `Gateway` with stand-in models priced £0.10/£0.40,
+£0.60/£2.40 and £2.50/£10 per million input/output tokens. Routing never sends a hard request to a weaker model.
+
+| Repeats | Routing only | Cache only | Routing + cache + trimmed prompt |
+|---|---|---|---|
+| 0% | 75.3% saved | 0.0% | 83.1% |
+| 20% | 75.2% | 21.3% | 86.6% |
+| 40% | 75.7% | 39.4% | 89.8% |
+
+These are cost effects of the policies at the stand-in prices, not a measure of answer quality; the saving from
+routing depends on how much of a real workload is easy. `mizan savings` writes the raw results to `results/savings.csv`.
+
 ## Authors
 
 **Muzammal Hussain** — Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom
