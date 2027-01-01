@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Token budgets for one agent and fair shares of one budget between many agents"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = {text = "Proprietary"}
 authors = [{ name = "Muzammal Hussain", email = "muzammal@masmatixinnovations.co.uk" }]
 dependencies = ["numpy>=1.24"]
 
