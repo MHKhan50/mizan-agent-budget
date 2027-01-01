@@ -183,6 +183,20 @@ A synthetic workload of 2,000 requests (55% easy, 30% medium, 15% hard, labelled
 These are cost effects of the policies at the stand-in prices, not a measure of answer quality; the saving from
 routing depends on how much of a real workload is easy. `mizan savings` writes the raw results to `results/savings.csv`.
 
+## Calls from MUAVİN, ULAK and MİMAR
+
+MUAVİN, ULAK and MİMAR log every local-model call (agent, model, tokens, seconds) when `MIZAN_CALLS` is set:
+
+```bash
+export MIZAN_CALLS=~/.mizan/calls.jsonl           # in the shell that runs the agents
+mizan import-calls                                # reads new lines into the ledger (each line once)
+mizan import-calls --price-in 0.12 --price-out 0.5  # with a cloud model's prices, in £ per million tokens
+mizan spend --by agent
+```
+
+Local models cost nothing, so their cost is £0, but calls and tokens still show which agent uses the model most. Give
+prices when an agent uses a paid model, so its cost counts against the team budgets.
+
 ## Authors
 
 **Muzammal Hussain** — Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom

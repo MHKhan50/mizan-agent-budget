@@ -229,3 +229,33 @@ def settings_handler(ledger: Ledger, token: str):
 
 def new_token() -> str:
     return secrets.token_urlsafe(16)
+
+
+
+def import_calls(ledger, path, price_in: float = 0.0, price_out: float = 0.0, prices: dict | None = None) -> dict:
+    """Reads the call log that MUAVİN, ULAK and MİMAR write (MIZAN_CALLS=...jsonl) into the ledger.
+
+    Each line: {"at", "team", "agent", "model", "t_in", "t_out", "seconds"}. Cost is tokens times the price per
+    million (in pounds), from `prices` per model or the flat price_in/price_out; local models cost 0 unless given a
+    price. Lines already imported are skipped: the number done is kept in <log>.mizan-offset."""
+    import json as _json
+    from pathlib import Path as _P
+
+    log = _P(path).expanduser()
+    mark = log.with_name(log.name + ".mizan-offset")
+    done = int(mark.read_text()) if mark.exists() else 0
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    added, bad, cost_total = 0, 0, 0.0
+    for raw in lines[done:]:
+        try:
+            r = _json.loads(raw)
+            pin, pout = (prices or {}).get(r["model"], (price_in, price_out))
+            cost = (int(r["t_in"]) * pin + int(r["t_out"]) * pout) / 1e6
+            ledger.record(r.get("team", "default"), r["agent"], r["model"], int(r["t_in"]), int(r["t_out"]), cost,
+                          at=r.get("at"))
+            added += 1
+            cost_total += cost
+        except (ValueError, KeyError, TypeError):
+            bad += 1
+    mark.write_text(str(len(lines)))
+    return {"imported": added, "skipped_bad": bad, "already_done": done, "cost_gbp": round(cost_total, 4)}

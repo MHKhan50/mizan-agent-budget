@@ -46,7 +46,7 @@ def main(argv=None) -> int:
 
 
 MORE = {"proxy", "budget", "spend", "bill", "dashboard", "route", "compress", "forecast", "waste", "settings",
-        "savings"}
+        "savings", "import-calls"}
 
 
 def _more_parsers(sub) -> None:
@@ -89,6 +89,11 @@ def _more_parsers(sub) -> None:
     x.add_argument("--requests", type=int, default=2000)
     x.add_argument("--out", type=Path, default=Path("results"))
     x.add_argument("--figure", type=Path, default=Path("figures/savings.png"))
+    x = sub.add_parser("import-calls", help="read the call log of MUAVİN, ULAK and MİMAR (MIZAN_CALLS) into the ledger")
+    x.add_argument("log", type=Path, nargs="?", default=Path("~/.mizan/calls.jsonl"))
+    x.add_argument("--price-in", type=float, default=0.0, help="£ per million input tokens (0 for local models)")
+    x.add_argument("--price-out", type=float, default=0.0, help="£ per million output tokens")
+    x.add_argument("--db", type=Path, default=Path("mizan.db"))
     x = sub.add_parser("compress", help="shorten a chat history (JSON list of messages) to a token target")
     x.add_argument("chat", type=Path)
     x.add_argument("--tokens", type=int, default=2000)
@@ -109,6 +114,10 @@ def _plan(a) -> int:
     from .more import Ledger
 
     led = Ledger(a.db)
+    if a.cmd == "import-calls":
+        r = plan.import_calls(led, a.log, a.price_in, a.price_out)
+        print(f"{r['imported']} new calls imported (cost £{r['cost_gbp']:,.4f}), {r['skipped_bad']} unreadable lines")
+        return 0
     if a.cmd == "settings":
         from http.server import ThreadingHTTPServer
 
@@ -149,7 +158,7 @@ def _more(a) -> int:
             print(f"repeat {s['repeat']:.0%}  {s['policy']:<10} £{s['cost_per_1000']:.4f} per 1,000  "
                   f"saves {s['saving_pct']}% (sd {s['saving_sd']})")
         return 0
-    if a.cmd in ("forecast", "waste", "settings"):
+    if a.cmd in ("forecast", "waste", "settings", "import-calls"):
         return _plan(a)
     if a.cmd == "compress":
         msgs = json.loads(a.chat.read_text())

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `mizan import-calls`: reads the model-call log of MUAVİN, ULAK and MİMAR into the ledger, once per line, with optional prices.
+
 All notable changes to this project, newest first.
 
 ## 2026-12-31
