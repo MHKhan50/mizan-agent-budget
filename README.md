@@ -197,6 +197,18 @@ mizan spend --by agent
 Local models cost nothing, so their cost is £0, but calls and tokens still show which agent uses the model most. Give
 prices when an agent uses a paid model, so its cost counts against the team budgets.
 
+
+## Use it as an MCP server
+
+MCP (Model Context Protocol) is the open standard agents and AI apps use to find and call each other's tools.
+`mizan-mcp` (or `python -m mizan.mcp_server`) starts MİZAN as an MCP server over stdio, with no extra packages:
+its commands become tools that MUAVİN, other agents, or any MCP client can call. Commands that serve, send, publish
+or delete are not offered, so a person still takes those steps. A client configuration looks like:
+
+```json
+{"mcpServers": {"mizan": {"command": "mizan-mcp"}}}
+```
+
 ## Authors
 
 **Muzammal Hussain** — Software engineer, data scientist and AI researcher based in Glasgow, United Kingdom

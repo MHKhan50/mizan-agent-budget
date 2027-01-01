@@ -18,6 +18,7 @@ dev = ["pytest>=7", "ruff>=0.6", "matplotlib>=3.7"]
 
 [project.scripts]
 mizan = "mizan.cli:main"
+mizan-mcp = "mizan.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
